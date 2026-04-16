@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   ton_balance     NUMERIC(12,6) DEFAULT 0,
   referral_count  INTEGER DEFAULT 0,
   referred_by     BIGINT REFERENCES users(id),
-  last_daily      TEXT,
+  last_daily      TEXT,                      -- ex: "Thu Apr 17 2025"
   created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -26,19 +26,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   reward          NUMERIC(12,4) NOT NULL,
   deadline        TEXT,
   status          TEXT DEFAULT 'open',       -- open | in_progress | pending_review | completed | cancelled
-  created_at      TIMESTAMPTZ DEFAULT NOW(),
-  updated_at      TIMESTAMPTZ DEFAULT NOW()  -- usado para lembrete de revisão
+  created_at      TIMESTAMPTZ DEFAULT NOW()
 );
-
--- Auto-actualiza updated_at ao mudar status
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
-BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
-$$;
-DROP TRIGGER IF EXISTS tasks_updated_at ON tasks;
-CREATE TRIGGER tasks_updated_at
-  BEFORE UPDATE ON tasks
-  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- TRANSACTIONS
 CREATE TABLE IF NOT EXISTS transactions (
@@ -71,26 +60,14 @@ CREATE TABLE IF NOT EXISTS referrals (
   created_at        TIMESTAMPTZ DEFAULT NOW()
 );
 
--- DISPUTES  (NOVO)
-CREATE TABLE IF NOT EXISTS disputes (
-  id                    BIGSERIAL PRIMARY KEY,
-  task_id               BIGINT REFERENCES tasks(id),
-  opener_id             BIGINT REFERENCES users(id),   -- quem abriu a disputa
-  reason                TEXT NOT NULL,
-  status                TEXT DEFAULT 'open',            -- open | resolved | rejected
-  resolved_in_favor_of  TEXT,                           -- 'executor' | 'advertiser'
-  created_at            TIMESTAMPTZ DEFAULT NOW()
-);
-
 -- ════════════════════════════════════════════════════════════════
---  MIGRAÇÕES (se já tinhas tabelas antigas)
+--  COLUNAS NOVAS (se já tinhas a tabela antiga)
 -- ════════════════════════════════════════════════════════════════
 -- ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'executor';
 -- ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily TEXT;
 -- ALTER TABLE users ADD COLUMN IF NOT EXISTS ton_balance NUMERIC(12,6) DEFAULT 0;
 -- ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_count INTEGER DEFAULT 0;
 -- ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT;
--- ALTER TABLE tasks ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 -- ════════════════════════════════════════════════════════════════
 --  RPC pay_executor (opcional — o bot tem fallback manual)
